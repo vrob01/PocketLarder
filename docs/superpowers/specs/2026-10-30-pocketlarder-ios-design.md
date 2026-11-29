@@ -145,7 +145,9 @@ Keychain item and a new temporary folder in place of the real data folder, so
 it sends no request and touches no real account. While it runs, the main screen
 and every sheet show "You're trying PocketLarder with sample data." with a
 Leave button, in a strip of their own that covers no list. Leave, and Sign out
-on My account, end it and go back to the welcome screen. Nothing of it is kept:
+and Delete my account on My account, end it and go back to the welcome screen.
+The fake server lets Alex, the sample household's only admin, delete the
+account, so the flow can be tried without a server. Nothing of it is kept:
 the next demo starts on the same sample data, and a relaunch opens the welcome
 screen. Invites made in it say that they are samples and don't work.
 
@@ -276,6 +278,7 @@ mockup's "Items tab, for comparison" and "+2" were mockup notes.
     catalog;
   - "This iPhone": Add a device, Invites, Language, and Sign out;
   - "Household", for admins only: Members & devices;
+  - "Delete my account…", for every member, in its own section with no header;
   - About, in its own last section (see Server compatibility).
 - **Sign out** first tries to send the queue. If that sync fails, whatever the
   cause, or the request that signs this device out fails with anything other
@@ -288,6 +291,22 @@ mockup's "Items tab, for comparison" and "+2" were mockup notes.
   device, without waiting for the answer, so that no device is left for an admin
   to remove when the server can be reached. If that fails, the device stays on
   the list until an admin removes it.
+- **Delete my account** (`DELETE /v1/account`, App Review guideline 5.1.1(v))
+  counts the unsent changes when tapped and asks "Delete your account?" with
+  "Your list and its entries are deleted, and all your devices are signed out.
+  Entries on shared lists stay.", followed by "2 changes haven't been sent yet
+  and will be lost." when there are any. The buttons are "Delete my account"
+  and Cancel. It sends no sync first, so those changes are lost. While the
+  request is open, its row shows a spinner, Add a device, Sign out, Delete my
+  account and Done are disabled, and the sheet can't be swiped away. On success
+  the app deletes everything on this iPhone as Sign out does and shows the
+  welcome screen, with no signed-out message. `unauthorized` means the server
+  already treats this device as signed out, so the app syncs and the sync's 401
+  signs it out. Any other failure keeps everything and shows "Couldn't delete
+  your account." with, for `last_admin`, "You're the household's only admin.
+  Make another member an admin first, under Members & devices.", and otherwise
+  the text admin actions show: the cause, after "Needs a connection to your
+  server." when no answer came.
 - **Add a device**: a QR code of the invite URL with "Scan with the new
   iPhone's Camera", who it signs in, that it works once, and when it expires.
   Then Share invite, Copy invite, the warning "Anyone with this invite can sign

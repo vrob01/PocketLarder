@@ -224,6 +224,7 @@ Turn it on only if both hold:
 - **Manage your invites:** My account > Invites lists your invites, cancels open ones and clears used and expired ones. Admins find a member's invites on the member's page under Members & devices.
 - **Run the household (admins):** My account > Members & devices invites new members, adds a device for a member, signs out devices and removes members.
 - **Change the language:** the app follows the iPhone's language. To use another one, open Settings > Apps > PocketLarder > Language; My account > Language opens that page.
+- **Delete your account:** My account > Delete my account… deletes your list with its entries and your invites, and signs out all your devices. Entries on shared lists and the catalog stay. The household's only admin first makes another member an admin.
 
 What the app and the server store, send and delete is in [PRIVACY.md](PRIVACY.md).
 
