@@ -400,6 +400,25 @@ final class ScreenshotTests: XCTestCase {
     }
 
     /// Archives BBQ Sat for the screenshot. In English light it also restores it and adds a list.
+    func testSwitcherMenu() {
+        for (language, appearance) in [("en", "light"), ("de", "light")] {
+            let app = launch(language, appearance, "-fixture", "household")
+            let de = language == "de"
+            let switcher = app.buttons["main.switcher"]
+            XCTAssertTrue(switcher.waitForExistence(timeout: 10))
+            switcher.tap()
+            let lists = app.buttons[de ? "Listen…" : "Lists…"]
+            let stores = app.buttons[de ? "Läden & Artikel…" : "Stores & items…"]
+            let myView = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != 'main.switcher'", de ? "Meine Ansicht" : "My view")).firstMatch
+            XCTAssertTrue(lists.waitForExistence(timeout: 5))
+            XCTAssertTrue(stores.exists)
+            XCTAssertTrue(myView.exists)
+            XCTAssertLessThan(lists.frame.minY, stores.frame.minY)
+            XCTAssertLessThan(stores.frame.minY, myView.frame.minY)
+            attach(app, "switcher-menu-\(language)-\(appearance)")
+        }
+    }
+
     func testLists() {
         for (language, appearance) in variants {
             let app = launch(language, appearance, "-fixture", "household")
