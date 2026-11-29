@@ -8,6 +8,7 @@ struct MainView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @AppStorage("layout") private var layout = "rows"
+    @AppStorage("boughtOrder") private var boughtOrder = BoughtOrder.newest
     @State private var filter = StoreFilter.all
     @State private var addText = ""
     @State private var saveFailure: String?
@@ -126,7 +127,7 @@ struct MainView: View {
     private var rows: some View {
         List {
             if let view = larder.view {
-                let contents = shelf(view, scope: model.scope, filter: filter)
+                let contents = shelf(view, scope: model.scope, filter: filter, bought: boughtOrder)
                 if !contents.notFiled.isEmpty {
                     Section {
                         ForEach(contents.notFiled) { row($0, in: view) }
@@ -158,7 +159,7 @@ struct MainView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 6) {
                 if let view = larder.view {
-                    let contents = shelf(view, scope: model.scope, filter: filter)
+                    let contents = shelf(view, scope: model.scope, filter: filter, bought: boughtOrder)
                     if !contents.notFiled.isEmpty {
                         notFiledHeader
                         grid(contents.notFiled, in: view)
@@ -212,7 +213,7 @@ struct MainView: View {
     }
 
     private func recentlyBought(_ contents: Shelf, in view: Snapshot) -> some View {
-        RecentlyBought(entries: contents.recentlyBought, view: view) { change(Op(.entryUnbuy, id: $0.id)) }
+        RecentlyBought(entries: contents.recentlyBought, view: view, order: $boughtOrder) { change(Op(.entryUnbuy, id: $0.id)) }
     }
 
     private var notFiledHeader: some View {
