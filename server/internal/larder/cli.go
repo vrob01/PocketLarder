@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -20,8 +21,8 @@ const version = "1.0.0"
 
 const usage = `usage:
   pocketlarder serve
-  pocketlarder invite <name>
-  pocketlarder invite --new-admin <name>
+  pocketlarder invite <name> [--days <n>]
+  pocketlarder invite --new-admin <name> [--days <n>]
   pocketlarder invite --revoke <name>
   pocketlarder backup <path>
   pocketlarder version
@@ -30,10 +31,19 @@ const usage = `usage:
 // Run is the pocketlarder command. It returns the exit code: 0 for success,
 // 1 for failure and 2 for a usage error.
 func Run(ctx context.Context, args []string, getenv func(string) string, stdout, stderr io.Writer) int {
-	cmd, arg, ok := parseArgs(args)
+	cmd, arg, days, ok := parseArgs(args)
 	if !ok {
 		fmt.Fprint(stderr, usage)
 		return 2
+	}
+	valid := 24 * time.Hour
+	if days != nil {
+		n, err := strconv.Atoi(*days)
+		if err != nil || n < 1 || n > 30 {
+			fmt.Fprintf(stderr, "pocketlarder: --days must be a whole number from 1 to 30, got %q\n", *days)
+			return 2
+		}
+		valid = time.Duration(n) * 24 * time.Hour
 	}
 	if cmd == "version" {
 		fmt.Fprintln(stdout, "pocketlarder", version)
@@ -98,23 +108,28 @@ func Run(ctx context.Context, args []string, getenv func(string) string, stdout,
 	case "backup":
 		return backup(db, arg, stderr)
 	}
-	return invite(db, cmd, arg, publicURL, stdout, stderr)
+	return invite(db, cmd, arg, valid, publicURL, stdout, stderr)
 }
 
 // parseArgs accepts only the forms in usage. cmd is "serve", "backup",
-// "version", "invite", "--new-admin" or "--revoke".
-func parseArgs(args []string) (cmd, arg string, ok bool) {
+// "version", "invite", "--new-admin" or "--revoke". days is the value after
+// --days, nil without one. A name of "--days" is a misplaced flag.
+func parseArgs(args []string) (cmd, arg string, days *string, ok bool) {
 	switch {
 	case len(args) == 1 && (args[0] == "serve" || args[0] == "version"):
-		return args[0], "", true
+		return args[0], "", nil, true
 	case len(args) == 2 && args[0] == "backup":
-		return "backup", args[1], true
-	case len(args) == 2 && args[0] == "invite" && args[1] != "--new-admin" && args[1] != "--revoke":
-		return "invite", args[1], true
-	case len(args) == 3 && args[0] == "invite" && (args[1] == "--new-admin" || args[1] == "--revoke"):
-		return args[1], args[2], true
+		return "backup", args[1], nil, true
+	case len(args) == 2 && args[0] == "invite" && args[1] != "--new-admin" && args[1] != "--revoke" && args[1] != "--days":
+		return "invite", args[1], nil, true
+	case len(args) == 4 && args[0] == "invite" && args[1] != "--new-admin" && args[1] != "--revoke" && args[1] != "--days" && args[2] == "--days":
+		return "invite", args[1], &args[3], true
+	case len(args) == 3 && args[0] == "invite" && (args[1] == "--new-admin" || args[1] == "--revoke") && args[2] != "--days":
+		return args[1], args[2], nil, true
+	case len(args) == 5 && args[0] == "invite" && args[1] == "--new-admin" && args[2] != "--days" && args[3] == "--days":
+		return args[1], args[2], &args[4], true
 	}
-	return "", "", false
+	return "", "", nil, false
 }
 
 // checkPublicURL returns the URL as scheme://host[:port], so a trailing "/" is dropped.
@@ -158,7 +173,7 @@ func serve(ctx context.Context, db *sql.DB, publicURL string, trustProxy bool, l
 }
 
 // invite prints the code only after the commit, and never to stderr.
-func invite(db *sql.DB, cmd, name, publicURL string, stdout, stderr io.Writer) int {
+func invite(db *sql.DB, cmd, name string, valid time.Duration, publicURL string, stdout, stderr io.Writer) int {
 	var stored, code string
 	var expires time.Time
 	var revoked int
@@ -176,7 +191,7 @@ func invite(db *sql.DB, cmd, name, publicURL string, stdout, stderr io.Writer) i
 		if cmd == "--revoke" {
 			revoked, err = revokeInvites(tx, id)
 		} else {
-			code, expires, err = createInvite(tx, id, nil, now)
+			code, expires, err = createInvite(tx, id, nil, now, valid)
 		}
 		if err != nil {
 			return err

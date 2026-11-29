@@ -425,6 +425,19 @@ func TestUsage(t *testing.T) {
 		{"invite", "--revoke"},
 		{"invite", "Alex", "Zed"},
 		{"invite", "--new-admin", "Alex", "Zed"},
+		{"invite", "--revoke", "Alex", "--days", "3"},
+		{"invite", "Alex", "--days"},
+		{"invite", "--new-admin", "Alex", "--days"},
+		{"invite", "--days"},
+		{"invite", "--new-admin", "--days"},
+		{"invite", "--revoke", "--days"},
+		{"invite", "--days", "3", "Alex"},
+		{"invite", "--new-admin", "--days", "3", "Alex"},
+		{"invite", "Alex", "--days=3"},
+		{"invite", "Alex", "--hours", "3"},
+		{"invite", "Alex", "--days", "3", "extra"},
+		{"invite", "--new-admin", "Alex", "--days", "3", "extra"},
+		{"invite", "Alex", "--days", "3", "--days", "4"},
 		{"backup"},
 		{"backup", "a.db", "b.db"},
 	} {
@@ -434,6 +447,60 @@ func TestUsage(t *testing.T) {
 		}
 		if !strings.Contains(stderr.String(), "invite --new-admin <name>") || stdout.Len() != 0 {
 			t.Errorf("%q: stdout %q, stderr %q", args, stdout.String(), stderr.String())
+		}
+	}
+}
+
+func TestCLIInviteDaysRejectsBadValue(t *testing.T) {
+	// Fails the test if Run reads the environment, so nothing is created.
+	getenv := func(k string) string {
+		t.Fatalf("read %s", k)
+		return ""
+	}
+	for _, v := range []string{"0", "31", "-1", "1.5", "x", ""} {
+		for _, args := range [][]string{
+			{"invite", "--new-admin", "Alex", "--days", v},
+			{"invite", "Alex", "--days", v},
+		} {
+			var stdout, stderr bytes.Buffer
+			code := Run(context.Background(), args, getenv, &stdout, &stderr)
+			want := fmt.Sprintf("pocketlarder: --days must be a whole number from 1 to 30, got %q\n", v)
+			if code != 2 || stdout.Len() != 0 || stderr.String() != want {
+				t.Errorf("%q: exit %d, stdout %q, stderr %q", args, code, stdout.String(), stderr.String())
+			}
+		}
+	}
+}
+
+func TestCLIInviteDays(t *testing.T) {
+	env := cliEnv(t)
+	for _, c := range []struct {
+		days int
+		args []string
+	}{
+		{30, []string{"invite", "--new-admin", "Alex", "--days", "30"}},
+		{1, []string{"invite", "alex", "--days", "1"}},
+	} {
+		valid := time.Duration(c.days) * 24 * time.Hour
+		before := time.Now().Truncate(time.Second)
+		code, stdout, stderr := runCLI(t, env, c.args...)
+		after := time.Now()
+		if code != 0 {
+			t.Fatalf("%q: exit %d, stderr %q", c.args, code, stderr)
+		}
+		lines := strings.Split(strings.TrimSuffix(stdout, "\n"), "\n")
+		prefix := "pocketlarder://invite?server=https%3A%2F%2Flists.example.test&code="
+		if len(lines) != 2 || !strings.HasPrefix(lines[0], "Invite for Alex, valid until ") || !strings.HasPrefix(lines[1], prefix) {
+			t.Fatalf("%q: stdout %q", c.args, stdout)
+		}
+		until, err := time.Parse(time.RFC3339, strings.TrimSuffix(strings.TrimPrefix(lines[0], "Invite for Alex, valid until "), ":"))
+		if err != nil || until.Location() != time.UTC || until.Before(before.Add(valid)) || until.After(after.Add(valid)) {
+			t.Fatalf("%q: expiry in %q: %v", c.args, lines[0], err)
+		}
+		id, _, _ := strings.Cut(strings.TrimPrefix(lines[1], prefix), ".")
+		var stored int64
+		if err := cliDB(t, env).QueryRow("SELECT expires_at FROM invites WHERE id = ?", id).Scan(&stored); err != nil || stored != until.Unix() {
+			t.Fatalf("%q: stored expires_at %d, %v; want %d", c.args, stored, err, until.Unix())
 		}
 	}
 }

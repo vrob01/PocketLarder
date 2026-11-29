@@ -36,7 +36,7 @@ func (e *testEnv) inviteAt(memberID string, createdAt time.Time) string {
 	e.t.Helper()
 	var code string
 	err := withTx(e.db, func(tx *sql.Tx) (err error) {
-		code, _, err = createInvite(tx, memberID, nil, createdAt)
+		code, _, err = createInvite(tx, memberID, nil, createdAt, 24*time.Hour)
 		return err
 	})
 	if err != nil {

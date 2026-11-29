@@ -100,8 +100,10 @@ member: redeeming it adds a device for that member.
   A code always ends in an ASCII letter, an ASCII digit, `-` or `_`, so a client
   reading the URL out of pasted text can drop anything after that, such as a
   full stop or a closing bracket.
-- **Single-use and short-lived.** An invite can be redeemed once, and it
-  expires 24 hours after it was created.
+- **Single-use and short-lived.** An invite can be redeemed once. One from
+  `POST /v1/invites` expires 24 hours after it was created. One from
+  `pocketlarder invite` expires after 24 hours or, with `--days <n>`, after
+  n days, up to 30.
 - **At most 10 open invites per member.** Open means neither redeemed nor
   expired, as `pending_invites` in `GET /v1/admin/members` counts them. They are
   counted for the member the invite is for, whichever device made them,
@@ -358,8 +360,7 @@ Content-Type: application/json
   redemption uses: `redeemed` once the invite was redeemed, otherwise
   `expired` from `expires_at` on, otherwise `open`. A client shows it as it is
   and doesn't compare `expires_at` with its own clock.
-- Invites are ordered by `expires_at`, latest first, then by `id`. An invite
-  expires 24 hours after it was created, so this is also newest first.
+- Invites are ordered by `expires_at`, latest first, then by `id`.
 - A member without invites gets `{"invites": []}`.
 
 Errors: 401 `unauthorized`, 403 `forbidden`, 404 `not_found`,
