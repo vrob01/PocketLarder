@@ -399,7 +399,7 @@ final class ScreenshotTests: XCTestCase {
         offlinePopover(large, "de", "offline-de-light-large")
     }
 
-    /// Archives BBQ Sat for the screenshot. In English light it also restores it and adds a list.
+    /// The switcher menu lists the setup items above My view.
     func testSwitcherMenu() {
         for (language, appearance) in [("en", "light"), ("de", "light")] {
             let app = launch(language, appearance, "-fixture", "household")
@@ -419,6 +419,7 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
+    /// Archives BBQ Sat for the screenshot. In English light it also restores it and adds a list.
     func testLists() {
         for (language, appearance) in variants {
             let app = launch(language, appearance, "-fixture", "household")
