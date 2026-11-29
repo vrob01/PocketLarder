@@ -107,6 +107,9 @@ final class ScreenshotTests: XCTestCase {
             start.tap()
             XCTAssertTrue(app.buttons.matching(identifier: "entry.row").firstMatch.waitForExistence(timeout: 10))
             _ = openAccount(app)
+            // To About, the row below, first: under the demo's strip, in the home indicator's area, Delete my account
+            // counts as hittable but takes no tap.
+            scrollUp(app, in: app, until: withID(app.buttons, "account.about"))
             let delete = withID(app.buttons, "account.delete")
             scrollUp(app, in: app, until: delete)
             delete.tap()
