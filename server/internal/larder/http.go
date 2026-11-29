@@ -196,10 +196,11 @@ func (s *server) routes() http.Handler {
 	})
 	mux.HandleFunc("POST /v1/invites/redeem", s.redeem)
 	mux.HandleFunc("POST /v1/invites", s.authed(s.authedLimit, false, s.invite))
-	mux.HandleFunc("POST /v1/invites/revoke", s.authed(s.authedLimit, false, s.revoke))
+	mux.HandleFunc("POST /v1/invites/revoke", s.authed(s.authedLimit, false, s.memberCount("revoked", revokeInvites)))
 	mux.HandleFunc("GET /v1/invites", s.authed(s.authedLimit, false, s.invites))
 	mux.HandleFunc("DELETE /v1/invites/{id}", s.authed(s.authedLimit, false, s.cancel))
-	mux.HandleFunc("POST /v1/invites/clear", s.authed(s.authedLimit, false, s.clear))
+	mux.HandleFunc("POST /v1/invites/clear", s.authed(s.authedLimit, false, s.memberCount("cleared",
+		func(tx *sql.Tx, memberID string) (int, error) { return clearInvites(tx, memberID, s.now()) })))
 	mux.HandleFunc("POST /v1/signout", s.authed(s.authedLimit, false, s.signOut))
 	mux.HandleFunc("POST /v1/sync", s.authed(s.syncLimit, false, s.sync))
 	mux.HandleFunc("GET /v1/admin/members", s.authed(s.authedLimit, true, s.members))
@@ -313,34 +314,37 @@ func (s *server) invite(w http.ResponseWriter, r *http.Request, d device) {
 	})
 }
 
-func (s *server) revoke(w http.ResponseWriter, r *http.Request, d device) {
-	var req struct {
-		MemberID *string `json:"member_id"`
-	}
-	if !readJSON(w, r, maxBody, &req) {
-		return
-	}
-	memberID := d.MemberID
-	if req.MemberID != nil {
-		if !d.IsAdmin {
-			s.fail(w, r, errForbidden)
+// memberCount serves a body with an optional member_id that only an admin may name, and answers run's count under key.
+func (s *server) memberCount(key string, run func(tx *sql.Tx, memberID string) (int, error)) func(http.ResponseWriter, *http.Request, device) {
+	return func(w http.ResponseWriter, r *http.Request, d device) {
+		var req struct {
+			MemberID *string `json:"member_id"`
+		}
+		if !readJSON(w, r, maxBody, &req) {
 			return
 		}
-		memberID = *req.MemberID
-	}
-	var n int
-	err := withTx(s.db, func(tx *sql.Tx) (err error) {
-		if err = recheck(tx, d.ID, req.MemberID != nil); err != nil {
-			return err
+		memberID := d.MemberID
+		if req.MemberID != nil {
+			if !d.IsAdmin {
+				s.fail(w, r, errForbidden)
+				return
+			}
+			memberID = *req.MemberID
 		}
-		n, err = revokeInvites(tx, memberID)
-		return err
-	})
-	if err != nil {
-		s.fail(w, r, err)
-		return
+		var n int
+		err := withTx(s.db, func(tx *sql.Tx) (err error) {
+			if err = recheck(tx, d.ID, req.MemberID != nil); err != nil {
+				return err
+			}
+			n, err = run(tx, memberID)
+			return err
+		})
+		if err != nil {
+			s.fail(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]int{key: n})
 	}
-	writeJSON(w, http.StatusOK, map[string]int{"revoked": n})
 }
 
 // invites lists the caller's own member's invites, or with a member_id parameter, even an empty one, an admin's pick.
@@ -376,37 +380,6 @@ func (s *server) cancel(w http.ResponseWriter, r *http.Request, d device) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
-}
-
-// clear takes the body of revoke, with the same rule for member_id.
-func (s *server) clear(w http.ResponseWriter, r *http.Request, d device) {
-	var req struct {
-		MemberID *string `json:"member_id"`
-	}
-	if !readJSON(w, r, maxBody, &req) {
-		return
-	}
-	memberID := d.MemberID
-	if req.MemberID != nil {
-		if !d.IsAdmin {
-			s.fail(w, r, errForbidden)
-			return
-		}
-		memberID = *req.MemberID
-	}
-	var n int
-	err := withTx(s.db, func(tx *sql.Tx) (err error) {
-		if err = recheck(tx, d.ID, req.MemberID != nil); err != nil {
-			return err
-		}
-		n, err = clearInvites(tx, memberID, s.now())
-		return err
-	})
-	if err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]int{"cleared": n})
 }
 
 func (s *server) signOut(w http.ResponseWriter, r *http.Request, d device) {
