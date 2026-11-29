@@ -74,7 +74,7 @@ func memberByName(tx *sql.Tx, name string) (string, error) {
 // createInvite's invite is deleted with createdBy, the device that made it; nil (the CLI) means no device.
 // The API is capped at maxOpenInvites open invites per member, counting every device's and the CLI's;
 // the CLI (nil) isn't capped.
-func createInvite(tx *sql.Tx, memberID string, createdBy *string, now time.Time) (code string, expires time.Time, err error) {
+func createInvite(tx *sql.Tx, memberID string, createdBy *string, now time.Time, valid time.Duration) (code string, expires time.Time, err error) {
 	if createdBy != nil {
 		var open int
 		if err := tx.QueryRow("SELECT count(*) FROM invites WHERE member_id = ? AND used_at IS NULL AND expires_at > ?",
@@ -87,7 +87,7 @@ func createInvite(tx *sql.Tx, memberID string, createdBy *string, now time.Time)
 	}
 	id := newID()
 	secret, hash := newSecret()
-	expires = now.Add(24 * time.Hour)
+	expires = now.Add(valid)
 	// Selecting from members inserts nothing for an unknown member.
 	n, err := rowsChanged(tx.Exec("INSERT INTO invites (id, member_id, secret_hash, expires_at, created_by) SELECT ?, id, ?, ?, ? FROM members WHERE id = ?",
 		id, hash, expires.Unix(), createdBy, memberID))

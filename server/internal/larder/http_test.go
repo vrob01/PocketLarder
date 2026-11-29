@@ -58,7 +58,7 @@ func (e *testEnv) member(name string, admin bool) (memberID, token string) {
 		if memberID, err = createMember(tx, name, admin, e.now); err != nil {
 			return err
 		}
-		code, _, err = createInvite(tx, memberID, nil, e.now)
+		code, _, err = createInvite(tx, memberID, nil, e.now, 24*time.Hour)
 		return err
 	})
 	if err != nil {
@@ -529,7 +529,7 @@ func TestAdminMembers(t *testing.T) {
 	alex, admin := e.member("Alex", true)
 	sam, user := e.member("Sam", false) // one redeemed invite
 	err := withTx(e.db, func(tx *sql.Tx) error {
-		_, _, err := createInvite(tx, sam, nil, e.now.Add(-25*time.Hour)) // one expired an hour ago
+		_, _, err := createInvite(tx, sam, nil, e.now.Add(-25*time.Hour), 24*time.Hour) // one expired an hour ago
 		return err
 	})
 	if err != nil {
@@ -646,7 +646,7 @@ func TestInviteCap(t *testing.T) {
 
 	// The CLI isn't capped.
 	err := withTx(e.db, func(tx *sql.Tx) error {
-		_, _, err := createInvite(tx, sam, nil, e.now)
+		_, _, err := createInvite(tx, sam, nil, e.now, 24*time.Hour)
 		return err
 	})
 	if err != nil {

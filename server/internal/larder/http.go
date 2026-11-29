@@ -292,7 +292,7 @@ func (s *server) invite(w http.ResponseWriter, r *http.Request, d device) {
 				return err
 			}
 		}
-		code, expires, err = createInvite(tx, memberID, &d.ID, now)
+		code, expires, err = createInvite(tx, memberID, &d.ID, now, 24*time.Hour)
 		return err
 	})
 	// createMember's name check is the only errInvalid in this transaction.
