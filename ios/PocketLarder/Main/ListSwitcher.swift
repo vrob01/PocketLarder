@@ -18,9 +18,13 @@ struct ListSwitcher: View {
 
     var body: some View {
         Menu {
+            Section {
+                Button("Lists…") { showingLists = true }
+                    // A menu passes no tap to the screen's gesture, so the screen learns of the opening from here.
+                    .onAppear(perform: onOpen)
+                Button("Stores & items…") { showingStores = true }
+            }
             Button("My view") { model.scope = .myView }
-                // A menu passes no tap to the screen's gesture, so the screen learns of the opening from here.
-                .onAppear(perform: onOpen)
             if let view {
                 ForEach(switcherLists(view), id: \.id) { list in
                     Button {
@@ -30,10 +34,6 @@ struct ListSwitcher: View {
                     }
                     .accessibilityLabel(list.writable ? listName(list, in: view) : String(localized: "\(listName(list, in: view)), read-only"))
                 }
-            }
-            Section {
-                Button("Lists…") { showingLists = true }
-                Button("Stores & items…") { showingStores = true }
             }
         } label: {
             HStack(spacing: 6) {

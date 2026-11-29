@@ -201,13 +201,20 @@ the product spec's `store-view.html` (layouts A and C).
 - **List switcher, top left:** the current view's name in a tinted capsule with
   an arrow ("My view ▼"), so it reads as a button, not a header. No subtitle.
   Its menu has:
-  - My view, every non-archived shared list (with its color dot), and every
-    other member's personal list the server sends ("Sam's list", with a lock
-    when read-only);
-  - then "Lists…" and "Stores & items…".
+  - "Lists…" and "Stores & items…", in a section of their own;
+  - then My view, every non-archived shared list (with its color dot), and
+    every other member's personal list the server sends ("Sam's list", with a
+    lock when read-only).
 - **Account circle, top right:** the member's initial. It opens My account.
 - **Store chips, sections, rows and tiles, "Not filed yet" and recently
   bought** are as in the product spec and its mockups.
+- **Sort button in Recently bought.** While Recently bought is expanded, a
+  button next to its chevron switches between newest first (the product spec's
+  order) and A to Z. A to Z ignores case and accents, then compares entry IDs,
+  like the open entries, in both layouts and with any store filter. The icon
+  shows the current order (`clock`, `textformat`), and VoiceOver reads "Sort"
+  with the order as its value. The choice is kept in the app's settings with
+  layout and appearance, and it starts as newest first.
 - **Move button ⇄ on every row.** One tap shows the stores in round-trip order
   with the current one checked, and a second tap moves the entry. If the item
   has no category in that store yet, the app asks for one once and remembers it
