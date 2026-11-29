@@ -200,11 +200,33 @@ final class ScreenshotTests: XCTestCase {
             app.buttons["chip.all"].tap()
             let bought = app.buttons["main.recentlyBought"]
             scrollUp(app, until: bought)
+            XCTAssertFalse(app.buttons["main.boughtOrder"].exists)
             bought.tap()
             // The rows open below the end of the screen.
             scrollUp(app, until: app.buttons.matching(identifier: "bought.entry").firstMatch)
             app.swipeUp()
             attach(app, "main-bought-\(language)-\(appearance)")
+
+            let sort = app.buttons["main.boughtOrder"]
+            scrollUp(app, until: sort)
+            XCTAssertGreaterThanOrEqual(sort.frame.width.rounded(), 44)
+            XCTAssertGreaterThanOrEqual(sort.frame.height.rounded(), 44)
+            let newest = language == "de" ? "Neueste zuerst" : "Newest first"
+            let aToZ = language == "de" ? "A bis Z" : "A to Z"
+            let firstBought = app.buttons.matching(identifier: "bought.entry").firstMatch
+            // An earlier failed run on the same simulator can leave A to Z behind.
+            if sort.value as? String == aToZ { sort.tap() }
+            XCTAssertEqual(sort.value as? String, newest)
+            XCTAssertTrue(firstBought.label.contains("Sponges"))
+            let headerY = bought.frame.minY
+            sort.tap()
+            XCTAssertEqual(sort.value as? String, aToZ)
+            XCTAssertTrue(firstBought.exists)
+            XCTAssertLessThanOrEqual(abs(bought.frame.minY - headerY), 1)
+            XCTAssertTrue(firstBought.label.contains("Apples"))
+            attach(app, "main-bought-az-\(language)-\(appearance)")
+            sort.tap()
+            XCTAssertEqual(sort.value as? String, newest)
             app.terminate()
 
             let tiles = launch(language, appearance, "-fixture", "household", "-layout", "tiles")
@@ -397,6 +419,26 @@ final class ScreenshotTests: XCTestCase {
             "-UIPreferredContentSizeCategoryName", UIContentSizeCategory.accessibilityMedium.rawValue
         )
         offlinePopover(large, "de", "offline-de-light-large")
+    }
+
+    /// The switcher menu lists the setup items above My view.
+    func testSwitcherMenu() {
+        for (language, appearance) in [("en", "light"), ("de", "light")] {
+            let app = launch(language, appearance, "-fixture", "household")
+            let de = language == "de"
+            let switcher = app.buttons["main.switcher"]
+            XCTAssertTrue(switcher.waitForExistence(timeout: 10))
+            switcher.tap()
+            let lists = app.buttons[de ? "Listen…" : "Lists…"]
+            let stores = app.buttons[de ? "Läden & Artikel…" : "Stores & items…"]
+            let myView = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != 'main.switcher'", de ? "Meine Ansicht" : "My view")).firstMatch
+            XCTAssertTrue(lists.waitForExistence(timeout: 5))
+            XCTAssertTrue(stores.exists)
+            XCTAssertTrue(myView.exists)
+            XCTAssertLessThan(lists.frame.minY, stores.frame.minY)
+            XCTAssertLessThan(stores.frame.minY, myView.frame.minY)
+            attach(app, "switcher-menu-\(language)-\(appearance)")
+        }
     }
 
     /// Archives BBQ Sat for the screenshot. In English light it also restores it and adds a list.
