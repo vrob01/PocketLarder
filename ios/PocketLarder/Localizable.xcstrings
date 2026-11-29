@@ -331,6 +331,106 @@
         }
       }
     },
+    "Delete my account…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mein Konto löschen…"
+          }
+        }
+      }
+    },
+    "Delete your account?": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Konto löschen?"
+          }
+        }
+      }
+    },
+    "Your list and its entries are deleted, and all your devices are signed out. Entries on shared lists stay.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Liste und ihre Einträge werden gelöscht, und alle deine Geräte werden abgemeldet. Einträge in gemeinsamen Listen bleiben."
+          }
+        }
+      }
+    },
+    "%lld changes haven't been sent yet and will be lost.": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Änderung wurde noch nicht gesendet und geht verloren."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Änderungen wurden noch nicht gesendet und gehen verloren."
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld change hasn't been sent yet and will be lost."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld changes haven't been sent yet and will be lost."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Delete my account": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mein Konto löschen"
+          }
+        }
+      }
+    },
+    "Couldn't delete your account.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Konto konnte nicht gelöscht werden."
+          }
+        }
+      }
+    },
+    "You're the household's only admin. Make another member an admin first, under Members & devices.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist der einzige Admin des Haushalts. Mach zuerst unter Mitglieder & Geräte ein anderes Mitglied zum Admin."
+          }
+        }
+      }
+    },
     "Cancel": {
       "localizations": {
         "de": {

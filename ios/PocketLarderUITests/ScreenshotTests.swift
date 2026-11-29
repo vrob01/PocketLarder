@@ -97,6 +97,38 @@ final class ScreenshotTests: XCTestCase {
         large.terminate()
     }
 
+    /// Delete my account's confirmation in the demo, whose fake server lets Alex, the only admin, delete. In English it
+    /// also confirms, which ends the demo.
+    func testDeleteAccount() {
+        for language in ["en", "de"] {
+            let app = launch(language, "light")
+            let start = withID(app.buttons, "welcome.demo")
+            XCTAssertTrue(start.waitForExistence(timeout: 10))
+            start.tap()
+            XCTAssertTrue(app.buttons.matching(identifier: "entry.row").firstMatch.waitForExistence(timeout: 10))
+            _ = openAccount(app)
+            let delete = withID(app.buttons, "account.delete")
+            scrollUp(app, in: app, until: delete)
+            delete.tap()
+            let alert = app.alerts.firstMatch
+            XCTAssertTrue(alert.waitForExistence(timeout: 10))
+            // The alert is still fading in.
+            Thread.sleep(forTimeInterval: 0.5)
+            attach(app, "delete-account-\(language)-light")
+
+            if language == "en" {
+                XCTAssertTrue(alert.staticTexts["Delete your account?"].exists)
+                XCTAssertTrue(alert.staticTexts["Your list and its entries are deleted, and all your devices are signed out. Entries on shared lists stay."].exists)
+                alert.buttons["Delete my account"].tap()
+                // Hittable, so that no sheet is left over it.
+                let enterInvite = app.buttons["welcome.enterInvite"]
+                wait(for: [expectation(for: NSPredicate(format: "isHittable == true"), evaluatedWith: enterInvite)], timeout: 10)
+                XCTAssertTrue(withID(app.staticTexts, "demo.notice").waitForNonExistence(timeout: 10))
+            }
+            app.terminate()
+        }
+    }
+
     func testEnterInvite() {
         for (language, appearance) in variants {
             let app = launch(language, appearance)

@@ -133,6 +133,9 @@ actor FixtureTransport: Transport {
             let before = invites.count
             invites.removeAll { $0.memberId == memberId && state($0) != .open }
             return (Data(#"{"cleared":\#(before - invites.count)}"#.utf8), response(to: request, status: 200))
+        case ("DELETE", "/v1/account"):
+            // No last_admin check, so that Alex, the only admin, can try it in the demo, which it ends.
+            return (Data(), response(to: request, status: 204))
         case ("GET", "/v1/admin/members"):
             // The server records each request as its device's last sighting.
             if let index = members.firstIndex(where: { $0.id == snapshot.me.memberId }),
