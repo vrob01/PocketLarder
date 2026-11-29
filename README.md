@@ -182,7 +182,9 @@ An unredeemed invite signs in as its member, and `invite` prints it to stdout.
 
 If you use it anyway: `docker compose run --rm pocketlarder invite <name>` (the entrypoint is `pocketlarder`).
 
-**Revoke a logged invite**, or it stays valid for 24 hours. Admins with a paired device can use `POST /v1/invites/revoke` instead ([API](server/API.md)).
+**Invites for later.** `pocketlarder invite <name> --days <n>` and `pocketlarder invite --new-admin <name> --days <n>` make an invite valid for n days, 1 to 30, instead of 24 hours. Invites made in the app always last 24 hours.
+
+**Revoke a logged invite**, or it stays valid until it expires: after 24 hours, or after the days given with `--days`. Admins with a paired device can use `POST /v1/invites/revoke` instead ([API](server/API.md)).
 
 ```bash
 docker compose exec pocketlarder pocketlarder invite --revoke <name>
