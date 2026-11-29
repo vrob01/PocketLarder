@@ -25,6 +25,11 @@ public struct Shelf: Equatable, Sendable {
     public let recentlyBought: [Entry]
 }
 
+/// How Recently bought is sorted. The raw values are what the app's settings store.
+public enum BoughtOrder: String, Sendable {
+    case newest, name
+}
+
 extension Entry: Identifiable {}
 
 /// My view is my list plus every non-archived shared list.
@@ -38,7 +43,7 @@ public func inScope(_ listId: String, _ scope: Scope, in s: Snapshot) -> Bool {
     }
 }
 
-public func shelf(_ s: Snapshot, scope: Scope, filter: StoreFilter) -> Shelf {
+public func shelf(_ s: Snapshot, scope: Scope, filter: StoreFilter, bought: BoughtOrder) -> Shelf {
     let entries = s.entries.filter { inScope($0.listId, scope, in: s) }
     let open = entries.filter { $0.boughtAt == nil }
 
@@ -60,7 +65,12 @@ public func shelf(_ s: Snapshot, scope: Scope, filter: StoreFilter) -> Shelf {
 
     let recentlyBought = entries
         .filter { $0.boughtAt != nil && (chosen == nil || $0.storeId == chosen) }
-        .sorted { $0.boughtAt == $1.boughtAt ? $0.id < $1.id : $0.boughtAt! > $1.boughtAt! }
+        .sorted {
+            switch bought {
+            case .newest: $0.boughtAt == $1.boughtAt ? $0.id < $1.id : $0.boughtAt! > $1.boughtAt!
+            case .name: walkingOrder($0, $1)
+            }
+        }
 
     return Shelf(notFiled: notFiled, stores: stores, recentlyBought: recentlyBought)
 }
