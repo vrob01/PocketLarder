@@ -199,10 +199,10 @@ the product spec's `store-view.html` (layouts A and C).
 - **List switcher, top left:** the current view's name in a tinted capsule with
   an arrow ("My view ▼"), so it reads as a button, not a header. No subtitle.
   Its menu has:
-  - My view, every non-archived shared list (with its color dot), and every
-    other member's personal list the server sends ("Sam's list", with a lock
-    when read-only);
-  - then "Lists…" and "Stores & items…".
+  - "Lists…" and "Stores & items…", in a section of their own;
+  - then My view, every non-archived shared list (with its color dot), and
+    every other member's personal list the server sends ("Sam's list", with a
+    lock when read-only).
 - **Account circle, top right:** the member's initial. It opens My account.
 - **Store chips, sections, rows and tiles, "Not filed yet" and recently
   bought** are as in the product spec and its mockups.
