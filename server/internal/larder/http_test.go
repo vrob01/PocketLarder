@@ -203,6 +203,7 @@ func TestAuthRequired(t *testing.T) {
 		"DELETE /v1/invites/" + id,
 		"POST /v1/invites/clear",
 		"POST /v1/signout",
+		"DELETE /v1/account",
 		"POST /v1/sync",
 		"GET /v1/admin/members",
 		"PATCH /v1/admin/members/" + id,

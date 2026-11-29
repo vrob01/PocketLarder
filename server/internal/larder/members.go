@@ -295,6 +295,26 @@ func removeMember(tx *sql.Tx, memberID string) error {
 	return err
 }
 
+// deleteAccount deletes the member as removeMember does, except that the sole admin may go as the only member,
+// which leaves the household with no members.
+func deleteAccount(tx *sql.Tx, memberID string) error {
+	sole, err := soleAdmin(tx, memberID)
+	if err != nil {
+		return err
+	}
+	if sole {
+		var others int
+		if err := tx.QueryRow("SELECT count(*) FROM members WHERE id != ?", memberID).Scan(&others); err != nil {
+			return err
+		}
+		if others > 0 {
+			return errLastAdmin
+		}
+	}
+	_, err = tx.Exec("DELETE FROM members WHERE id = ?", memberID)
+	return err
+}
+
 // inviteURL is both the QR payload and the copyable text code.
 func inviteURL(publicURL, code string) string {
 	return "pocketlarder://invite?server=" + url.QueryEscape(publicURL) + "&code=" + code

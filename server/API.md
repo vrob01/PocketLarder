@@ -71,7 +71,7 @@ clients show it as it is. The details are:
 | 403 | `forbidden` | The request needs an admin. |
 | 404 | `not_found` | The member, device or invite doesn't exist, or the id isn't a lowercase UUID. |
 | 409 | `conflict` | Another member already has that name. |
-| 409 | `last_admin` | The request would leave the household without an admin. |
+| 409 | `last_admin` | The request would leave the household's members without an admin. |
 | 409 | `too_many_invites` | The member the invite is for already has 10 open invites, the most the server allows. |
 | 409 | `invite_redeemed` | The invite was already redeemed, so it can't be redeemed again or cancelled. |
 | 410 | `invite_expired` | The invite expired before it was redeemed. |
@@ -184,6 +184,7 @@ member: redeeming it adds a device for that member.
 | `DELETE /v1/invites/{id}` | member | 60 per minute per device, shared |
 | `POST /v1/invites/clear` | member | 60 per minute per device, shared |
 | `POST /v1/signout` | member | 60 per minute per device, shared |
+| `DELETE /v1/account` | member | 60 per minute per device, shared |
 | `POST /v1/sync` | member | 120 per minute per device |
 | `GET /v1/admin/members` | admin | 60 per minute per device, shared |
 | `PATCH /v1/admin/members/{id}` | admin | 60 per minute per device, shared |
@@ -437,6 +438,29 @@ HTTP/1.1 204 No Content
 ```
 
 Errors: 401 `unauthorized`, 429 `rate_limited`.
+
+### DELETE /v1/account
+
+Deletes the caller's own member. Any member may call it. There is no request
+body. It deletes the member as `DELETE /v1/admin/members/{id}` does: all their
+devices, this one included, are signed out, and their invites (including those
+their devices created for other members), personal list and its entries are
+deleted. Their entries on shared lists and the catalog stay.
+
+The only admin gets 409 `last_admin` while other members exist. As the only
+member, the deletion goes through and leaves the household with no members;
+`pocketlarder invite --new-admin <name>` starts it over.
+
+```http
+DELETE /v1/account
+Authorization: Bearer <token>
+```
+
+```http
+HTTP/1.1 204 No Content
+```
+
+Errors: 401 `unauthorized`, 409 `last_admin`, 429 `rate_limited`.
 
 ### GET /v1/admin/members
 

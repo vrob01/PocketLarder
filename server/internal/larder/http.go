@@ -201,6 +201,7 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("DELETE /v1/invites/{id}", s.authed(s.authedLimit, false, s.cancel))
 	mux.HandleFunc("POST /v1/invites/clear", s.authed(s.authedLimit, false, s.clear))
 	mux.HandleFunc("POST /v1/signout", s.authed(s.authedLimit, false, s.signOut))
+	mux.HandleFunc("DELETE /v1/account", s.authed(s.authedLimit, false, s.deleteAccount))
 	mux.HandleFunc("POST /v1/sync", s.authed(s.syncLimit, false, s.sync))
 	mux.HandleFunc("GET /v1/admin/members", s.authed(s.authedLimit, true, s.members))
 	mux.HandleFunc("PATCH /v1/admin/members/{id}", s.authed(s.authedLimit, true, s.patchMember))
@@ -411,6 +412,21 @@ func (s *server) clear(w http.ResponseWriter, r *http.Request, d device) {
 
 func (s *server) signOut(w http.ResponseWriter, r *http.Request, d device) {
 	if err := withTx(s.db, func(tx *sql.Tx) error { return deleteDevice(tx, d.ID) }); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// deleteAccount deletes the token's own member and takes no member id, so nobody can delete another member through it.
+func (s *server) deleteAccount(w http.ResponseWriter, r *http.Request, d device) {
+	err := withTx(s.db, func(tx *sql.Tx) error {
+		if err := recheck(tx, d.ID, false); err != nil {
+			return err
+		}
+		return deleteAccount(tx, d.MemberID)
+	})
+	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
