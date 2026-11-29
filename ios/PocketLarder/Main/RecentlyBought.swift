@@ -5,27 +5,46 @@ import SwiftUI
 struct RecentlyBought: View {
     let entries: [Entry]
     let view: Snapshot
+    @Binding var order: BoughtOrder
     let onPutBack: (Entry) -> Void
     @State private var expanded = false
 
     var body: some View {
         if !entries.isEmpty {
-            Button {
-                expanded.toggle()
-            } label: {
-                HStack {
-                    Text("Recently bought (\(entries.count))")
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: expanded ? "chevron.down" : "chevron.right").accessibilityHidden(true)
+            HStack(spacing: 0) {
+                Button {
+                    expanded.toggle()
+                } label: {
+                    HStack {
+                        Text("Recently bought (\(entries.count))")
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Image(systemName: expanded ? "chevron.down" : "chevron.right").accessibilityHidden(true)
+                    }
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
                 }
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
+                .buttonStyle(.plain)
+                .accessibilityValue(expanded ? Text("Expanded") : Text("Collapsed"))
+                .accessibilityIdentifier("main.recentlyBought")
+
+                if expanded {
+                    Button {
+                        order = order == .newest ? .name : .newest
+                    } label: {
+                        Image(systemName: order == .newest ? "clock" : "textformat")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Sort")
+                    .accessibilityValue(order == .newest ? Text("Newest first") : Text("A to Z"))
+                    .accessibilityIdentifier("main.boughtOrder")
+                }
             }
-            .buttonStyle(.plain)
-            .accessibilityValue(expanded ? Text("Expanded") : Text("Collapsed"))
-            .accessibilityIdentifier("main.recentlyBought")
             .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 16))
 
             if expanded {
