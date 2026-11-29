@@ -100,11 +100,22 @@ func writableList(tx *sql.Tx, me device, listID string) error {
 	return nil
 }
 
-// writableEntry looks up an entry and checks that me may change its list.
+// writableEntry looks up an entry and checks that me may change its list. A
+// deleted entry answers forbidden when its list is hidden from me, as a live one
+// there does, so the answer doesn't reveal the deletion, and not_found otherwise.
 func writableEntry(tx *sql.Tx, me device, id string) (itemID *string, text string, err error) {
 	var listID string
 	err = tx.QueryRow("SELECT list_id, item_id, text FROM entries WHERE id = ?", id).Scan(&listID, &itemID, &text)
 	if errors.Is(err, sql.ErrNoRows) {
+		visible := true // an id that was never an entry is not_found
+		err = tx.QueryRow("SELECT "+visibleSQL+" FROM deleted_entries d JOIN lists l ON l.id = d.list_id LEFT JOIN members m ON m.id = l.owner_id WHERE d.id = ?",
+			me.MemberID, id).Scan(&visible)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return nil, "", err
+		}
+		if !visible {
+			return nil, "", errForbidden
+		}
 		return nil, "", errNotFound
 	}
 	if err != nil {
@@ -138,8 +149,10 @@ func addEntry(tx *sql.Tx, me device, o op, now time.Time) error {
 	if !validID(o.ID) {
 		return errInvalid
 	}
-	if taken, err := exists(tx, "entries", o.ID); err != nil || taken {
-		return err // an existing entry makes the add a no-op
+	for _, table := range []string{"entries", "deleted_entries"} {
+		if taken, err := exists(tx, table, o.ID); err != nil || taken {
+			return err // an existing or deleted entry makes the add a no-op
+		}
 	}
 	quantity, err := cleanOptional(o.Quantity, maxQuantity)
 	if err != nil {
@@ -221,6 +234,9 @@ func unbuyEntry(tx *sql.Tx, me device, o op, now time.Time) error {
 
 func deleteEntry(tx *sql.Tx, me device, o op, now time.Time) error {
 	if _, _, err := writableEntry(tx, me, o.ID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec("INSERT INTO deleted_entries (id, list_id) SELECT id, list_id FROM entries WHERE id = ?", o.ID); err != nil {
 		return err
 	}
 	_, err := tx.Exec("DELETE FROM entries WHERE id = ?", o.ID)

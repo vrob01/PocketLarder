@@ -436,3 +436,135 @@ func TestSyncRevokedMidRequest(t *testing.T) {
 		t.Errorf("%d entries, %d applied ops, %v; want none", entries, applied, err)
 	}
 }
+
+// rows counts the rows of the table with the id.
+func (e *testEnv) rows(table, id string) int {
+	e.t.Helper()
+	var n int
+	if err := e.db.QueryRow("SELECT count(*) FROM "+table+" WHERE id = ?", id).Scan(&n); err != nil {
+		e.t.Fatal(err)
+	}
+	return n
+}
+
+// changeOps are the five ops that change an existing entry: an update with a
+// note, buy, unbuy, delete and a place in the store and category.
+func changeOps(id, storeID, categoryID string) []op {
+	update := entryOp("entry.update", id)
+	update.Note = ptr("skimmed")
+	return []op{update, entryOp("entry.buy", id), entryOp("entry.unbuy", id), entryOp("entry.delete", id), placeOp(id, storeID, categoryID)}
+}
+
+func rejectedAs(ops []op, reason string) []rejection {
+	r := []rejection{}
+	for _, o := range ops {
+		r = append(r, rejection{o.OpID, reason})
+	}
+	return r
+}
+
+// hideAfterDeleting has Sam add A and B to his open list and Alex sync, then
+// Sam delete B and hide his list.
+func (e *testEnv) hideAfterDeleting() (alex, admin, samList string, a, b op) {
+	e.t.Helper()
+	alex, admin = e.member("Alex", true)
+	sam, user := e.member("Sam", false)
+	samList = e.personalList(sam)
+	a, b = addOp(samList, "Milk"), addOp(samList, "Bread")
+	rejected, _ := e.sync(user, a, b)
+	wantRejected(e.t, rejected)
+	if _, s := e.sync(admin); entryIn(s, a.ID) == nil || entryIn(s, b.ID) == nil {
+		e.t.Fatal("Alex doesn't see Sam's open entries")
+	}
+	rejected, _ = e.sync(user, entryOp("entry.delete", b.ID), privacyOp("hidden"))
+	wantRejected(e.t, rejected)
+	return alex, admin, samList, a, b
+}
+
+func TestHiddenListHidesDeletedEntries(t *testing.T) {
+	e := newTestEnv(t)
+	_, admin, samList, a, b := e.hideAfterDeleting()
+	store := e.store("Grocer")
+	dairy := e.category(store, "Dairy")
+
+	for _, id := range []string{a.ID, b.ID} {
+		ops := changeOps(id, store, dairy)
+		rejected, _ := e.sync(admin, ops...)
+		wantRejected(t, rejected, rejectedAs(ops, "forbidden")...)
+	}
+
+	var note, listID string
+	var boughtAt *int64
+	err := e.db.QueryRow("SELECT note, bought_at, list_id FROM entries WHERE id = ?", a.ID).Scan(&note, &boughtAt, &listID)
+	if err != nil || note != "" || boughtAt != nil || listID != samList {
+		t.Errorf("Sam's entry A: note %q, bought_at %v, list %s, %v; want it unchanged on Sam's list", note, boughtAt, listID, err)
+	}
+	if n := e.rows("entries", b.ID); n != 0 {
+		t.Errorf("%d entries with B's id, want 0", n)
+	}
+	var deletedFrom string
+	if err := e.db.QueryRow("SELECT list_id FROM deleted_entries WHERE id = ?", b.ID).Scan(&deletedFrom); err != nil || deletedFrom != samList {
+		t.Errorf("deleted B on list %q, %v; want Sam's list %s", deletedFrom, err, samList)
+	}
+	if n := e.rows("deleted_entries", a.ID); n != 0 {
+		t.Errorf("%d deleted entries with A's id, want 0", n)
+	}
+}
+
+func TestHiddenListAddWithOldID(t *testing.T) {
+	e := newTestEnv(t)
+	alex, admin, samList, a, b := e.hideAfterDeleting()
+	addA, addB := addOp(e.personalList(alex), "Beer"), addOp(e.personalList(alex), "Wine")
+	addA.ID, addB.ID = a.ID, b.ID
+
+	rejected, _ := e.sync(admin, addA, addB)
+	wantRejected(t, rejected)
+	var listID, text string
+	if err := e.db.QueryRow("SELECT list_id, text FROM entries WHERE id = ?", a.ID).Scan(&listID, &text); err != nil || listID != samList || text != "Milk" {
+		t.Errorf("entry with A's id: list %s, text %q, %v; want Sam's Milk", listID, text, err)
+	}
+	if n := e.rows("entries", b.ID); n != 0 {
+		t.Errorf("%d entries with B's id, want 0", n)
+	}
+}
+
+func TestDeletedEntryOnVisibleList(t *testing.T) {
+	e := newTestEnv(t)
+	alex, admin := e.member("Alex", true)
+	sam, user := e.member("Sam", false)
+	store := e.store("Grocer")
+	dairy := e.category(store, "Dairy")
+	own, samOpen := addOp(e.personalList(alex), "Milk"), addOp(e.personalList(sam), "Bread")
+	rejected, _ := e.sync(admin, own, entryOp("entry.delete", own.ID))
+	wantRejected(t, rejected)
+	rejected, _ = e.sync(user, samOpen, entryOp("entry.delete", samOpen.ID))
+	wantRejected(t, rejected)
+
+	for _, deleted := range []op{own, samOpen} {
+		ops := changeOps(deleted.ID, store, dairy)
+		again := addOp(e.personalList(alex), "Beer")
+		again.ID = deleted.ID
+		rejected, _ := e.sync(admin, append(ops, again)...)
+		wantRejected(t, rejected, rejectedAs(ops, "not_found")...)
+		if n := e.rows("entries", deleted.ID); n != 0 {
+			t.Errorf("%d entries with the deleted id %s, want 0", n, deleted.ID)
+		}
+	}
+}
+
+func TestRemovingMemberDropsDeletedEntries(t *testing.T) {
+	e := newTestEnv(t)
+	_, admin := e.member("Alex", true)
+	sam, user := e.member("Sam", false)
+	add := addOp(e.personalList(sam), "Milk")
+	rejected, _ := e.sync(user, add, entryOp("entry.delete", add.ID))
+	wantRejected(t, rejected)
+	if n := e.rows("deleted_entries", add.ID); n != 1 {
+		t.Fatalf("%d deleted entries for Sam's entry, want 1", n)
+	}
+
+	e.wantStatus(e.call("DELETE", "/v1/admin/members/"+sam, admin, nil), http.StatusNoContent)
+	if n := e.rows("deleted_entries", add.ID); n != 0 {
+		t.Errorf("%d deleted entries for removed Sam's entry, want 0", n)
+	}
+}
