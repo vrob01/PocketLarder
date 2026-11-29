@@ -159,6 +159,15 @@ private func ours(_ s: Snapshot, _ ids: Set<String>) -> Snapshot {
     #expect(members.first { $0.id == memberId }?.name == name)
 }
 
+/// A new member of its own, never the shared contract admin, whom every other contract test uses.
+@Test(.enabled(if: Contract.isConfigured)) func deleteAccountSignsOut() async throws {
+    let (client, _, _) = try await Contract.newMember("Delete")
+    try await client.deleteAccount()
+    await #expect(throws: APIError.server(code: "unauthorized")) {
+        _ = try await client.sync([])
+    }
+}
+
 @Test(.enabled(if: Contract.isConfigured)) @MainActor func larderRoundTrip() async throws {
     let adminLarder = Larder(files: try TestData.temporaryFiles().files, client: try await Contract.admin())
     await adminLarder.sync()

@@ -276,6 +276,10 @@ public struct APIClient: Sendable {
         try await send("POST", "/v1/signout")
     }
 
+    public func deleteAccount() async throws(APIError) {
+        try await send("DELETE", "/v1/account")
+    }
+
     public func members() async throws(APIError) -> [AdminMember] {
         let response: Members = try await fetch("GET", "/v1/admin/members")
         return response.members
