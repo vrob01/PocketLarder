@@ -293,6 +293,23 @@ final class AppModel {
         return .done
     }
 
+    /// Deletes this member on the server, then everything on this iPhone as Sign out does. It sends no sync first, so
+    /// unsent changes are lost, as the confirmation says. Nil when it worked, and when signed out.
+    func deleteAccount() async -> APIError? {
+        guard let account, let larder else { return nil }
+        do {
+            try await APIClient(server: account.server, token: account.token, transport: transport).deleteAccount()
+        } catch {
+            guard error == .server(code: "unauthorized") else { return error }
+            // The server already treats this device as signed out, so the sync's 401 signs this iPhone out.
+            await larder.sync()
+            return nil
+        }
+        // A 401 or a forced sign-out during the wait has wiped already, and a new account may have signed in since.
+        if self.larder === larder { wipe() }
+        return nil
+    }
+
     /// Signs the token's device out with one try, without waiting. A plain client can't reach `onSignedOut` and the task
     /// holds no `self`, so the answer can't touch this or a later account.
     private func signOutQuietly(server: URL, token: String) {

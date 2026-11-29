@@ -49,6 +49,9 @@ private func expectRequest(
     try await expectRequest("POST", "/v1/signout") {
         try await $0.signOut()
     }
+    try await expectRequest("DELETE", "/v1/account") {
+        try await $0.deleteAccount()
+    }
     try await expectRequest("PATCH", "/v1/admin/members/m", body: #"{"is_admin":true}"#) {
         try await $0.setAdmin("m", true)
     }
@@ -134,6 +137,20 @@ private func expectRequest(
         let (client, _) = fakeClient(step)
         await #expect(throws: expected) {
             _ = try await client.sync([])
+        }
+    }
+}
+
+@Test func deleteAccountErrors() async {
+    let cases: [(FakeTransport.Step, APIError)] = [
+        (.answer(status: 409, json: #"{"error":"last_admin"}"#), .server(code: "last_admin")),
+        (.answer(status: 401, json: #"{"error":"unauthorized"}"#), .server(code: "unauthorized")),
+        (.error(URLError(.notConnectedToInternet)), .offline(.noNetwork)),
+    ]
+    for (step, expected) in cases {
+        let (client, _) = fakeClient(step)
+        await #expect(throws: expected) {
+            try await client.deleteAccount()
         }
     }
 }

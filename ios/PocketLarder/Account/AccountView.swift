@@ -9,6 +9,10 @@ struct AccountView: View {
     @AppStorage("appearance") private var appearance = "system"
     @State private var signingOut = false
     @State private var question: String?
+    @State private var deletingAccount = false
+    /// The unsent changes counted when Delete my account was tapped, while its confirmation shows.
+    @State private var deleteQuestion: Int?
+    @State private var deleteFailure: String?
     @State private var creatingInvite = false
     @State private var invite: CreatedInvite?
     @State private var inviteFailure: String?
@@ -54,7 +58,7 @@ struct AccountView: View {
                             }
                         }
                     }
-                    .disabled(creatingInvite || signingOut)
+                    .disabled(creatingInvite || signingOut || deletingAccount)
                     .accessibilityIdentifier("account.addDevice")
                     NavigationLink("Invites", value: Page.invites)
                         .accessibilityIdentifier("account.invites")
@@ -84,7 +88,7 @@ struct AccountView: View {
                             }
                         }
                     }
-                    .disabled(creatingInvite || signingOut)
+                    .disabled(creatingInvite || signingOut || deletingAccount)
                     .accessibilityIdentifier("account.signOut")
                 }
                 if model.larder?.view?.me.isAdmin == true {
@@ -92,6 +96,21 @@ struct AccountView: View {
                         NavigationLink("Members & devices", value: Page.members)
                             .accessibilityIdentifier("account.members")
                     }
+                }
+                Section {
+                    Button(role: .destructive) {
+                        deleteQuestion = model.larder?.pending.count ?? 0
+                    } label: {
+                        HStack {
+                            Text("Delete my account…")
+                            if deletingAccount {
+                                Spacer()
+                                ProgressView()
+                            }
+                        }
+                    }
+                    .disabled(creatingInvite || signingOut || deletingAccount)
+                    .accessibilityIdentifier("account.delete")
                 }
                 Section {
                     NavigationLink("About", value: Page.about)
@@ -110,7 +129,7 @@ struct AccountView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") { dismiss() }
-                        .disabled(signingOut)
+                        .disabled(signingOut || deletingAccount)
                 }
             }
             .sheet(isPresented: Binding(get: { invite != nil }, set: { if !$0 { invite = nil } })) {
@@ -129,7 +148,7 @@ struct AccountView: View {
             }
         }
         .demoNotice()
-        .interactiveDismissDisabled(signingOut)
+        .interactiveDismissDisabled(signingOut || deletingAccount)
         .alert(
             question ?? "",
             isPresented: Binding(
@@ -139,6 +158,25 @@ struct AccountView: View {
         ) {
             Button("Sign out anyway", role: .destructive) { signOut(force: true) }
             Button("Cancel", role: .cancel) {}
+        }
+        .alert(
+            "Delete your account?",
+            isPresented: Binding(get: { deleteQuestion != nil }, set: { if !$0 { deleteQuestion = nil } }),
+            presenting: deleteQuestion
+        ) { _ in
+            Button("Delete my account", role: .destructive) { deleteAccount() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(deleteAccountText($0))
+        }
+        .alert(
+            "Couldn't delete your account.",
+            isPresented: Binding(get: { deleteFailure != nil }, set: { if !$0 { deleteFailure = nil } }),
+            presenting: deleteFailure
+        ) { _ in
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text($0)
         }
     }
 
@@ -231,6 +269,18 @@ struct AccountView: View {
             signingOut = false
         }
     }
+
+    private func deleteAccount() {
+        let host = model.account?.server.host() ?? ""
+        deletingAccount = true
+        Task {
+            // On success the root swaps to the welcome screen.
+            if let failure = await model.deleteAccount() {
+                deleteFailure = deleteAccountFailureText(failure, host: host)
+            }
+            deletingAccount = false
+        }
+    }
 }
 
 /// The tag after an admin's name, in the header and the members list.
@@ -258,6 +308,20 @@ private extension View {
 
 func unsentChangesText(_ count: Int) -> String {
     String(localized: "\(count) changes haven't been sent yet. Sign out and lose them?")
+}
+
+/// What Delete my account deletes, then the unsent changes it loses.
+func deleteAccountText(_ count: Int) -> String {
+    let text = String(localized: "Your list and its entries are deleted, and all your devices are signed out. Entries on shared lists stay.")
+    guard count > 0 else { return text }
+    return text + " " + String(localized: "\(count) changes haven't been sent yet and will be lost.")
+}
+
+func deleteAccountFailureText(_ failure: APIError, host: String) -> String {
+    guard failure != .server(code: "last_admin") else {
+        return String(localized: "You're the household's only admin. Make another member an admin first, under Members & devices.")
+    }
+    return connectionFailureText(failure, host: host)
 }
 
 /// The cause, then the question.

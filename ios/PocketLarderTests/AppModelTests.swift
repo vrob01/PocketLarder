@@ -645,6 +645,57 @@ extension KeychainSuite {
         #expect(await paths(transport) == ["/v1/version", "/v1/invites/redeem", "/v1/sync"])
     }
 
+    /// Without a sync first, so the unsent change is lost, and with no signed-out message.
+    @Test @MainActor func deleteAccountWipes() async throws {
+        defer { Keychain.delete() }
+        let (model, transport, directory) = try await signedIn([signedOut])
+        try model.larder?.perform([tea()])
+
+        #expect(await model.deleteAccount() == nil)
+
+        #expect(await paths(transport) == ["/v1/version", "/v1/invites/redeem", "/v1/sync", "/v1/account"])
+        let last = try #require(await transport.requests.last)
+        #expect(last.httpMethod == "DELETE")
+        #expect(last.httpBody == nil)
+        #expect(last.value(forHTTPHeaderField: "Authorization") == "Bearer test-token")
+        #expect(model.account == nil)
+        #expect(model.larder == nil)
+        #expect(Keychain.load() == nil)
+        #expect(try contents(directory) == [])
+        #expect(model.signedOutLostChanges == nil)
+        #expect(await model.deleteAccount() == nil)
+        #expect(await transport.requests.count == 4)
+    }
+
+    @Test @MainActor func deleteAccountRefusedKeepsEverything() async throws {
+        defer { Keychain.delete() }
+        let (model, _, directory) = try await signedIn([.answer(status: 409, json: #"{"error":"last_admin"}"#)])
+        let op = tea()
+        try model.larder?.perform([op])
+
+        #expect(await model.deleteAccount() == .server(code: "last_admin"))
+
+        #expect(model.account == account)
+        #expect(Keychain.load() == account)
+        #expect(model.larder?.pending.map(\.op) == [op])
+        #expect(try contents(directory).sorted() == ["queue.json", "snapshot.json"])
+    }
+
+    /// `unauthorized` means the server already treats this device as signed out, so the sync's 401 signs it out.
+    @Test @MainActor func deleteAccountUnauthorizedSignsOut() async throws {
+        defer { Keychain.delete() }
+        let (model, transport, directory) = try await signedIn([unauthorized, unauthorized])
+
+        #expect(await model.deleteAccount() == nil)
+
+        #expect(await paths(transport) == ["/v1/version", "/v1/invites/redeem", "/v1/sync", "/v1/account", "/v1/sync"])
+        #expect(model.account == nil)
+        #expect(model.larder == nil)
+        #expect(Keychain.load() == nil)
+        #expect(try contents(directory) == [])
+        #expect(model.signedOutLostChanges == 0)
+    }
+
     // A model built with an empty Keychain stands in for a locked launch, because `load()` returns nil in both cases
     // and a test can't lock the simulator. `Keychain.save` after `init` stands in for the phone unlocking.
 
@@ -862,6 +913,22 @@ extension KeychainSuite {
         #expect(Keychain.load() == account)
         #expect(try contents(directory).sorted() == ["queue.json", "snapshot.json"])
         #expect(FileManager.default.fileExists(atPath: marker.path))
+    }
+
+    /// The demo's fake server accepts it although Alex is the household's only admin, and it ends the demo as Leave does.
+    @Test @MainActor func demoDeleteAccountEndsDemo() async throws {
+        let transport = FakeTransport([])
+        let model = AppModel(transport: transport, dataDirectory: try temporaryDirectory())
+        model.startDemo()
+        let demo = try #require(model.demo)
+        let directory = try #require(demo.demoDirectory)
+
+        #expect(await demo.deleteAccount() == nil)
+
+        #expect(model.demo == nil)
+        #expect(demo.account == nil)
+        #expect(!FileManager.default.fileExists(atPath: directory.path))
+        #expect(await transport.requests.isEmpty)
     }
 
     @Test @MainActor func demoStartsOnlySignedOut() async throws {
@@ -1188,6 +1255,12 @@ extension KeychainSuite {
     #expect(offlineText(failure: .certificateRefused(reason: reason), host: "lists.example.test", pending: 0) == "This iPhone refused the certificate of lists.example.test: “lists.example.test” certificate is not trusted. No changes are waiting to be sent.")
     #expect(offlineText(failure: .certificateRefused(reason: nil), host: "lists.example.test", pending: 2) == "This iPhone refused the certificate of lists.example.test. 2 changes are waiting to be sent.")
     #expect(signOutAnywayText(.certificateRefused(reason: nil), host: "lists.example.test") == "This iPhone refused the certificate of lists.example.test. Sign out anyway? This deletes everything on this iPhone. Ask an admin to remove this device from the household.")
+    let deletes = "Your list and its entries are deleted, and all your devices are signed out. Entries on shared lists stay."
+    #expect(deleteAccountText(0) == deletes)
+    #expect(deleteAccountText(1) == deletes + " 1 change hasn't been sent yet and will be lost.")
+    #expect(deleteAccountText(2) == deletes + " 2 changes haven't been sent yet and will be lost.")
+    #expect(deleteAccountFailureText(.server(code: "last_admin"), host: "lists.example.test") == "You're the household's only admin. Make another member an admin first, under Members & devices.")
+    #expect(deleteAccountFailureText(.offline(.refused), host: "lists.example.test") == "Needs a connection to your server. lists.example.test refused the connection.")
 }
 
 @Test func compatibilityTexts() {
